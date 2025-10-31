@@ -13,24 +13,21 @@ let rightPressed = false;
 let leftPressed = false;
 let moving = false; // ball is stationary until space is pressed
 
-// bricks
+// brick layout defaults (these can be adjusted)
+let initialBrickColumnCount = 8;
 let brickRowCount = 6;
-let brickColumnCount = 8;
-let brickWidth = 75;
+let defaultBrickWidth = 75;
 let brickHeight = 20;
 let brickPadding = 0;
 let brickOffsetTop = 30;
-let brickOffsetLeft = 30;
-let bricks = [];
-for (let c = 0; c < brickColumnCount; c++) {
-  bricks[c] = [];
-  for (let r = 0; r < brickRowCount; r++) {
-    bricks[c][r] = { x: 0, y: 0, status: 1 }; // status 1 = visible
-  }
-}
+let defaultOffsetLeft = 30;
 
+let brickColumnCount = initialBrickColumnCount;
+let brickWidth = defaultBrickWidth;
+let brickOffsetLeft = defaultOffsetLeft;
+let bricks = [];
 let score = 0;
-let totalBricks = brickRowCount * brickColumnCount;
+let totalBricks = 0;
 const brickColors = [
   "#FF6B6B",
   "#FFB86B",
@@ -40,6 +37,55 @@ const brickColors = [
   "#A16BFF",
 ];
 
+// compute a layout that fits the canvas and center it
+function computeBrickLayout() {
+  const minBrickWidth = 24; // avoid bricks becoming too small
+  let cols = initialBrickColumnCount;
+  let computedWidth = defaultBrickWidth;
+
+  // Try to fit initial columns; if bricks would be too narrow, reduce columns
+  while (cols > 1) {
+    const availableWidth = canvas.width - 2 * defaultOffsetLeft - (cols - 1) * brickPadding;
+    computedWidth = Math.floor(availableWidth / cols);
+    if (computedWidth >= minBrickWidth) break;
+    cols--;
+  }
+
+  // Cap width to default so bricks don't become unnecessarily large
+  brickWidth = Math.min(computedWidth, defaultBrickWidth);
+  brickColumnCount = cols;
+
+  // Recompute offsetLeft to center the bricks exactly
+  const totalBricksWidth = brickWidth * brickColumnCount + brickPadding * (brickColumnCount - 1);
+  brickOffsetLeft = Math.floor((canvas.width - totalBricksWidth) / 2);
+
+  // Rebuild bricks array with the new column count / width
+  bricks = [];
+  for (let c = 0; c < brickColumnCount; c++) {
+    bricks[c] = [];
+    for (let r = 0; r < brickRowCount; r++) {
+      bricks[c][r] = { x: 0, y: 0, status: 1 };
+    }
+  }
+
+  totalBricks = brickRowCount * brickColumnCount;
+
+  // Recenter paddle and ball horizontally
+  paddleX = (canvas.width - paddleWidth) / 2;
+  if (!moving) {
+    x = paddleX + paddleWidth / 2;
+  }
+}
+
+// initialize layout now
+computeBrickLayout();
+
+// recompute on resize (if canvas size changes)
+window.addEventListener("resize", () => {
+  // If canvas element is styled responsive, you might want to update canvas.width/height here
+  // e.g. canvas.width = canvas.clientWidth; canvas.height = canvas.clientHeight;
+  computeBrickLayout();
+});
 
 document.addEventListener("keydown", keyDownHandler, false);
 document.addEventListener("keyup", keyUpHandler, false);
@@ -108,7 +154,6 @@ function drawBricks() {
         bricks[c][r].x = brickX;
         bricks[c][r].y = brickY;
 
-        // fill with row-based color and draw black outline
         ctx.beginPath();
         ctx.rect(brickX, brickY, brickWidth, brickHeight);
         ctx.fillStyle = brickColors[r % brickColors.length];
