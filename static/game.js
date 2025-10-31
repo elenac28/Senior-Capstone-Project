@@ -1,5 +1,14 @@
 const canvas = document.getElementById("myCanvas");
 const ctx = canvas.getContext("2d");
+const brickColors = [
+  "#FF6B6B",
+  "#FFB86B",
+  "#FFD56B",
+  "#8CE66B",
+  "#6BCBFF",
+  "#A16BFF",
+];
+const startMessageYOffset = 40;
 
 let ballRadius = 10;
 let x = canvas.width / 2;
@@ -12,6 +21,7 @@ let paddleX = (canvas.width - paddleWidth) / 2;
 let rightPressed = false;
 let leftPressed = false;
 let moving = false; // ball is stationary until space is pressed
+let gameWon = false;
 
 // brick layout defaults (these can be adjusted)
 let initialBrickColumnCount = 8;
@@ -21,21 +31,14 @@ let brickHeight = 20;
 let brickPadding = 0;
 let brickOffsetTop = 30;
 let defaultOffsetLeft = 30;
-
 let brickColumnCount = initialBrickColumnCount;
 let brickWidth = defaultBrickWidth;
 let brickOffsetLeft = defaultOffsetLeft;
 let bricks = [];
 let score = 0;
 let totalBricks = 0;
-const brickColors = [
-  "#FF6B6B",
-  "#FFB86B",
-  "#FFD56B",
-  "#8CE66B",
-  "#6BCBFF",
-  "#A16BFF",
-];
+
+
 
 // compute a layout that fits the canvas and center it
 function computeBrickLayout() {
@@ -82,8 +85,6 @@ computeBrickLayout();
 
 // recompute on resize (if canvas size changes)
 window.addEventListener("resize", () => {
-  // If canvas element is styled responsive, you might want to update canvas.width/height here
-  // e.g. canvas.width = canvas.clientWidth; canvas.height = canvas.clientHeight;
   computeBrickLayout();
 });
 
@@ -182,8 +183,10 @@ function collisionDetection() {
           b.status = 0;
           score++;
           if (score === totalBricks) {
-            alert("YOU WIN, CONGRATULATIONS!");
-            document.location.reload();
+            gameWon = true;
+            moving = false; // stop ball movement
+            dx = 0;
+            dy = 0;
           }
         }
       }
@@ -191,9 +194,33 @@ function collisionDetection() {
   }
 }
 
+function drawStartMessage() {
+  if (!moving) {
+    ctx.save();
+    ctx.font = "20px Arial";
+    ctx.fillStyle = "#030101";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("PRESS SPACE TO START", canvas.width / 2, canvas.height / 2 + startMessageYOffset);
+    ctx.restore();
+  }
+}
+
+function drawWinMessage() {
+  if (gameWon) {
+    ctx.save();
+    ctx.font = "24px Arial";
+    ctx.fillStyle = "#030101";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("YOU WIN, CONGRATULATIONS!", canvas.width / 2, canvas.height / 2);
+    ctx.restore();
+  }
+}
+
 function drawScore() {
   ctx.font = "16px Arial";
-  ctx.fillStyle = "#0095DD";
+  ctx.fillStyle = "#030101";
   ctx.fillText("Score: " + score, 8, 20);
 }
 
@@ -214,6 +241,8 @@ function draw() {
   drawBall();
   drawPaddle();
   drawScore();
+  drawStartMessage();
+  drawWinMessage();
 
   if (moving) {
     collisionDetection();
