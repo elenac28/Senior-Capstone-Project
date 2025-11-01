@@ -1,15 +1,12 @@
-const canvas = document.getElementById("myCanvas");
+// Canvas + ctx
+const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
-const brickColors = [
-  "#FF6B6B",
-  "#FFB86B",
-  "#FFD56B",
-  "#8CE66B",
-  "#6BCBFF",
-  "#A16BFF",
-];
+
+// Colors & layout
+const brickColors = ["#FF6B6B","#FFB86B","#FFD56B","#8CE66B","#6BCBFF","#A16BFF"];
 const startMessageYOffset = 40;
 
+// Game state
 let ballRadius = 10;
 let x = canvas.width / 2;
 let y = canvas.height - 30;
@@ -20,10 +17,10 @@ let paddleWidth = 75;
 let paddleX = (canvas.width - paddleWidth) / 2;
 let rightPressed = false;
 let leftPressed = false;
-let moving = false; // ball is stationary until space is pressed
+let moving = false;
 let gameWon = false;
 
-// brick layout defaults (these can be adjusted)
+// Bricks
 let initialBrickColumnCount = 8;
 let brickRowCount = 6;
 let defaultBrickWidth = 75;
@@ -38,15 +35,60 @@ let bricks = [];
 let score = 0;
 let totalBricks = 0;
 
+// ----- Score modal elements -----
+const scoreModal = document.getElementById("scoreModal");
+const initialsInput = document.getElementById("initialsInput");
+const finalScoreInput = document.getElementById("finalScoreInput");
+const scoreForm = document.getElementById("scoreForm");
+const cancelScoreBtn = document.getElementById("cancelScoreBtn");
+const scoreError = document.getElementById("scoreError");
 
+// Open submit dialog
+function openScoreModal(currentScore) {
+  finalScoreInput.value = currentScore;
+  initialsInput.value = "";
+  scoreError.style.display = "none";
+  scoreModal.style.display = "flex";
+  setTimeout(() => initialsInput.focus(), 0);
+}
 
-// compute a layout that fits the canvas and center it
+// Close dialog
+function closeScoreModal() {
+  scoreModal.style.display = "none";
+}
+
+// close on Cancel or outside-click or Esc
+cancelScoreBtn.addEventListener("click", closeScoreModal);
+scoreModal.addEventListener("click", (e) => { if (e.target === scoreModal) closeScoreModal(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeScoreModal(); });
+
+// submit → POST to /api/scores (same as before)
+scoreForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const initials = (initialsInput.value || "").trim().toUpperCase();
+  if (!/^[A-Z]{1,3}$/.test(initials)) { scoreError.style.display = "block"; return; }
+  const payload = { initials, score: Number(finalScoreInput.value) };
+  try {
+    const res = await fetch("/api/scores", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error();
+    window.location.href = "/leaderboard";
+  } catch {
+    scoreError.textContent = "Could not save score. Try again.";
+    scoreError.style.display = "block";
+  }
+});
+
+cancelScoreBtn.addEventListener("click", closeScoreModal);
+
+// ----- Layout & game -----
 function computeBrickLayout() {
-  const minBrickWidth = 24; // avoid bricks becoming too small
+  const minBrickWidth = 24;
   let cols = initialBrickColumnCount;
   let computedWidth = defaultBrickWidth;
 
-  // Try to fit initial columns; if bricks would be too narrow, reduce columns
   while (cols > 1) {
     const availableWidth = canvas.width - 2 * defaultOffsetLeft - (cols - 1) * brickPadding;
     computedWidth = Math.floor(availableWidth / cols);
@@ -54,15 +96,12 @@ function computeBrickLayout() {
     cols--;
   }
 
-  // Cap width to default so bricks don't become unnecessarily large
   brickWidth = Math.min(computedWidth, defaultBrickWidth);
   brickColumnCount = cols;
 
-  // Recompute offsetLeft to center the bricks exactly
   const totalBricksWidth = brickWidth * brickColumnCount + brickPadding * (brickColumnCount - 1);
   brickOffsetLeft = Math.floor((canvas.width - totalBricksWidth) / 2);
 
-  // Rebuild bricks array with the new column count / width
   bricks = [];
   for (let c = 0; c < brickColumnCount; c++) {
     bricks[c] = [];
@@ -72,64 +111,24 @@ function computeBrickLayout() {
   }
 
   totalBricks = brickRowCount * brickColumnCount;
-
-  // Recenter paddle and ball horizontally
   paddleX = (canvas.width - paddleWidth) / 2;
-  if (!moving) {
-    x = paddleX + paddleWidth / 2;
-  }
+  if (!moving) x = paddleX + paddleWidth / 2;
 }
-
-// initialize layout now
 computeBrickLayout();
+window.addEventListener("resize", computeBrickLayout);
 
-// recompute on resize (if canvas size changes)
-window.addEventListener("resize", () => {
-  computeBrickLayout();
+// Input
+document.addEventListener("keydown", (e) => {
+  if (e.code === "Space") { e.preventDefault(); moving = true; }
+  else if (e.key === "Right" || e.key === "ArrowRight" || e.key.toLowerCase() === "d" || e.code === "KeyD") rightPressed = true;
+  else if (e.key === "Left"  || e.key === "ArrowLeft"  || e.key.toLowerCase() === "a" || e.code === "KeyA") leftPressed = true;
+});
+document.addEventListener("keyup", (e) => {
+  if (e.key === "Right" || e.key === "ArrowRight" || e.key.toLowerCase() === "d" || e.code === "KeyD") rightPressed = false;
+  else if (e.key === "Left"  || e.key === "ArrowLeft"  || e.key.toLowerCase() === "a" || e.code === "KeyA") leftPressed = false;
 });
 
-document.addEventListener("keydown", keyDownHandler, false);
-document.addEventListener("keyup", keyUpHandler, false);
-
-function keyDownHandler(e) {
-  if (e.code === "Space") {
-    e.preventDefault();
-    moving = true;
-  } else if (
-    e.key === "Right" ||
-    e.key === "ArrowRight" ||
-    e.key.toLowerCase() === "d" ||
-    e.code === "KeyD"
-  ) {
-    rightPressed = true;
-  } else if (
-    e.key === "Left" ||
-    e.key === "ArrowLeft" ||
-    e.key.toLowerCase() === "a" ||
-    e.code === "KeyA"
-  ) {
-    leftPressed = true;
-  }
-}
-
-function keyUpHandler(e) {
-  if (
-    e.key === "Right" ||
-    e.key === "ArrowRight" ||
-    e.key.toLowerCase() === "d" ||
-    e.code === "KeyD"
-  ) {
-    rightPressed = false;
-  } else if (
-    e.key === "Left" ||
-    e.key === "ArrowLeft" ||
-    e.key.toLowerCase() === "a" ||
-    e.code === "KeyA"
-  ) {
-    leftPressed = false;
-  }
-}
-
+// Drawing
 function drawBall() {
   ctx.beginPath();
   ctx.arc(x, y, ballRadius, 0, Math.PI * 2);
@@ -137,7 +136,6 @@ function drawBall() {
   ctx.fill();
   ctx.closePath();
 }
-
 function drawPaddle() {
   ctx.beginPath();
   ctx.rect(paddleX, canvas.height - paddleHeight, paddleWidth, paddleHeight);
@@ -145,15 +143,13 @@ function drawPaddle() {
   ctx.fill();
   ctx.closePath();
 }
-
 function drawBricks() {
   for (let c = 0; c < brickColumnCount; c++) {
     for (let r = 0; r < brickRowCount; r++) {
       if (bricks[c][r].status === 1) {
-        let brickX = c * (brickWidth + brickPadding) + brickOffsetLeft;
-        let brickY = r * (brickHeight + brickPadding) + brickOffsetTop;
-        bricks[c][r].x = brickX;
-        bricks[c][r].y = brickY;
+        const brickX = c * (brickWidth + brickPadding) + brickOffsetLeft;
+        const brickY = r * (brickHeight + brickPadding) + brickOffsetTop;
+        bricks[c][r].x = brickX; bricks[c][r].y = brickY;
 
         ctx.beginPath();
         ctx.rect(brickX, brickY, brickWidth, brickHeight);
@@ -167,33 +163,22 @@ function drawBricks() {
     }
   }
 }
-
 function collisionDetection() {
   for (let c = 0; c < brickColumnCount; c++) {
     for (let r = 0; r < brickRowCount; r++) {
-      let b = bricks[c][r];
+      const b = bricks[c][r];
       if (b.status === 1) {
-        if (
-          x > b.x &&
-          x < b.x + brickWidth &&
-          y > b.y &&
-          y < b.y + brickHeight
-        ) {
-          dy = -dy;
-          b.status = 0;
-          score++;
+        if (x > b.x && x < b.x + brickWidth && y > b.y && y < b.y + brickHeight) {
+          dy = -dy; b.status = 0; score++;
           if (score === totalBricks) {
-            gameWon = true;
-            moving = false; // stop ball movement
-            dx = 0;
-            dy = 0;
+            gameWon = true; moving = false; dx = 0; dy = 0;
+            openScoreModal(score); // <-- submit on win
           }
         }
       }
     }
   }
 }
-
 function drawStartMessage() {
   if (!moving) {
     ctx.save();
@@ -205,7 +190,6 @@ function drawStartMessage() {
     ctx.restore();
   }
 }
-
 function drawWinMessage() {
   if (gameWon) {
     ctx.save();
@@ -217,7 +201,6 @@ function drawWinMessage() {
     ctx.restore();
   }
 }
-
 function drawScore() {
   ctx.font = "16px Arial";
   ctx.fillStyle = "#030101";
@@ -227,38 +210,32 @@ function drawScore() {
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // move paddle from input
   if (rightPressed && paddleX < canvas.width - paddleWidth) paddleX += 7;
   else if (leftPressed && paddleX > 0) paddleX -= 7;
 
-  // if not moving, keep the ball on the paddle
-  if (!moving) {
+  if (!moving && !gameWon) {
     x = paddleX + paddleWidth / 2;
     y = canvas.height - paddleHeight - ballRadius;
   }
 
-  drawBricks();
-  drawBall();
-  drawPaddle();
-  drawScore();
-  drawStartMessage();
-  drawWinMessage();
+  drawBricks(); drawBall(); drawPaddle(); drawScore(); drawStartMessage(); drawWinMessage();
 
-  if (moving) {
+  if (moving && !gameWon) {
     collisionDetection();
 
     if (x + dx > canvas.width - ballRadius || x + dx < ballRadius) dx = -dx;
     if (y + dy < ballRadius) dy = -dy;
     else if (y + dy > canvas.height - ballRadius) {
       if (x > paddleX && x < paddleX + paddleWidth) dy = -dy;
-      else document.location.reload(); // restart
+      else {
+        moving = false; // game over
+        openScoreModal(score); // <-- submit on loss too
+      }
     }
 
-    x += dx;
-    y += dy;
+    x += dx; y += dy;
   }
 
   requestAnimationFrame(draw);
 }
-
 draw();
