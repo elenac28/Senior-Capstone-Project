@@ -1,6 +1,256 @@
-canvas {
-  background: #eee;
-  display: block;
-  margin: 0 auto;
-  border: 1px solid #333;
+/* === GLOBAL === */
+body {
+    font-family: Arial, sans-serif;
+    background-color: #f4f4f8;
+    color: #222;
+    margin: 0;
 }
+
+/* Site Title Link */
+.home-link {
+    color: #fff;
+    text-decoration: none;
+}
+.home-link:hover {
+    text-decoration: underline;
+}
+
+/* === TOP HEADER BAR === */
+.top-header {
+    background-color: #111a27;
+    color: #fff;
+    display: flex;
+    justify-content: space-between;
+    padding: 12px 16px;
+    align-items: center;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+    flex-wrap: wrap;
+}
+
+.left-side {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2rem;
+}
+
+.proj-name {
+    font-weight: bold;
+    font-size: 1rem;
+    color: #fff;
+}
+
+.proj-meta {
+    font-size: 0.8rem;
+    color: #ffd27f; 
+}
+
+.right-side {
+    display: flex;
+    align-items: center;
+}
+
+/* DROPDOWN MENU IN HEADER */
+.dropdown {
+    position: relative;
+    display: inline-block;
+}
+
+.dropbtn {
+    background-color: #2d3b52;
+    color: #fff;
+    padding: 8px 12px;
+    font-size: 0.9rem;
+    border: 1px solid #4a5c7d;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.dropbtn:hover {
+    background-color: #3a4a6b;
+}
+
+.dropdown-content {
+    display: none;
+    position: absolute;
+    right: 0;
+    background-color: #ffffff;
+    min-width: 200px;
+    border-radius: 6px;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    border: 1px solid #d0d4e4;
+    z-index: 10;
+    text-align: left;
+}
+
+.dropdown-content a {
+    color: #1e2a38;
+    padding: 10px 14px;
+    text-decoration: none;
+    display: block;
+    font-size: 0.9rem;
+}
+
+.dropdown-content a:hover {
+    background-color: #eef2ff;
+}
+
+.dropdown:hover .dropdown-content {
+    display: block;
+}
+
+/* === SHARED PAGE LAYOUT === */
+.single-column {
+    max-width: 800px;
+    margin: 24px auto 40px auto;
+    padding: 0 16px;
+    display: flex;
+    justify-content: center;
+}
+
+/* === GAME PANEL (home page) === */
+.game-panel {
+    background: #fff;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    padding: 16px;
+    width: 100%;
+    max-width: 600px;
+    text-align: center;
+}
+
+.game-panel h2 {
+    margin-top: 0;
+    font-size: 1.1rem;
+    color: #1e2a38;
+}
+
+canvas {
+    background-color: #ffffff;
+    border: 2px solid #1e2a38;
+    border-radius: 4px;
+    display: block;
+    margin: 10px auto 16px auto;
+    width: 480px;
+    height: 320px;
+}
+
+.controls-hint {
+    font-size: 0.9rem;
+    color: #555;
+    line-height: 1.4rem;
+}
+
+/* === LEADERBOARD PAGE PANEL === */
+.leaderboard-page-panel {
+    background: #fff;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    padding: 16px;
+    width: 100%;
+    max-width: 400px;
+}
+
+.leaderboard-page-panel h2 {
+    margin-top: 0;
+    font-size: 1.1rem;
+    color: #1e2a38;
+    text-align: center;
+}
+
+#scoreList {
+    list-style-type: none;
+    padding: 0;
+    margin: 0;
+}
+
+#scoreList li {
+    background: #eef2ff;
+    border: 1px solid #cfd6ff;
+    border-radius: 4px;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+    font-size: 0.95rem;
+}
+
+/* === INSTRUCTIONS PAGE PANEL === */
+.instructions-panel {
+    background: #fff;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    padding: 16px;
+    width: 100%;
+    max-width: 600px;
+    color: #222;
+    font-size: 0.95rem;
+    line-height: 1.4rem;
+}
+
+.instructions-panel h2 {
+    margin-top: 0;
+    font-size: 1.1rem;
+    color: #1e2a38;
+    text-align: center;
+}
+
+/* === FOOTER === */
+.site-footer {
+    font-size: 0.8rem;
+    color: #666;
+    text-align: center;
+    padding: 20px 0 40px 0;
+}
+
+@media (max-width: 600px) {
+  canvas {
+    width: 100%;
+    height: auto;
+    max-width: 480px;
+    max-height: 320px;
+  }
+}  
+
+/* === MODAL FOR SCORE SUBMIT === */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  display: none;            
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,0.6);
+  z-index: 1000;             
+  padding: 16px;
+}
+
+.modal-box {
+  background: #fff;
+  max-width: 360px;
+  width: 100%;
+  border-radius: 8px;
+  padding: 18px;
+  border: 1px solid #cfd6ff;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+  text-align: left;
+}
+
+.modal-box h3 { margin: 0 0 8px; color: #1e2a38; }
+.small { font-size: 0.9rem; color: #444; }
+
+.text-input {
+  width: 95%;
+  padding: 8px 10px;
+  font-size: 1rem;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  margin: 8px 0 12px;
+}
+
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+.btn { padding: 8px 12px; border-radius: 6px; border: 1px solid #ccc; background: #eee; cursor: pointer; }
+.btn.primary { background: #2d3b52; color: #fff; border-color: #4a5c7d; }
+.btn.primary:hover { background: #3a4a6b; }
+
+.error { color: #c0392b; font-size: 0.9rem; margin-top: 6px; }
