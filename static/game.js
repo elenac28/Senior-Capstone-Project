@@ -19,6 +19,7 @@ let rightPressed = false;
 let leftPressed = false;
 let moving = false;
 let gameWon = false;
+let gameOver = false;
 
 // Bricks
 let initialBrickColumnCount = 8;
@@ -55,6 +56,21 @@ function openScoreModal(currentScore) {
 // Close dialog
 function closeScoreModal() {
   scoreModal.style.display = "none";
+  if (gameOver) resetGame();
+}
+
+function resetGame() {
+  // don't re-open/close modal here
+  gameOver = false;
+  gameWon = false;
+  moving = false;
+  score = 0;
+  dx = 2;
+  dy = -2;
+  // re-layout bricks and reset paddle/ball positions
+  computeBrickLayout();
+  x = paddleX + paddleWidth / 2;
+  y = canvas.height - paddleHeight - ballRadius;
 }
 
 // close on Cancel or outside-click or Esc
@@ -163,17 +179,60 @@ function drawBricks() {
     }
   }
 }
+// mark gameOver when player wins
 function collisionDetection() {
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
   for (let c = 0; c < brickColumnCount; c++) {
     for (let r = 0; r < brickRowCount; r++) {
       const b = bricks[c][r];
-      if (b.status === 1) {
-        if (x > b.x && x < b.x + brickWidth && y > b.y && y < b.y + brickHeight) {
-          dy = -dy; b.status = 0; score++;
-          if (score === totalBricks) {
-            gameWon = true; moving = false; dx = 0; dy = 0;
-            openScoreModal(score); // <-- submit on win
-          }
+      if (b.status !== 1) continue;
+
+      const brickX = c * (brickWidth + brickPadding) + brickOffsetLeft;
+      const brickY = r * (brickHeight + brickPadding) + brickOffsetTop;
+
+      // check collision against the ball's next position to avoid tunneling
+      const nextX = x + dx;
+      const nextY = y + dy;
+
+      const nearestX = clamp(nextX, brickX, brickX + brickWidth);
+      const nearestY = clamp(nextY, brickY, brickY + brickHeight);
+
+      const distX = nextX - nearestX;
+      const distY = nextY - nearestY;
+
+      if (distX * distX + distY * distY <= ballRadius * ballRadius) {
+        // hit detected
+        b.status = 0;
+        score++;
+
+        // choose reflection axis by relative overlap (handles edges vs faces)
+        const brickCenterX = brickX + brickWidth / 2;
+        const brickCenterY = brickY + brickHeight / 2;
+        const relX = nextX - brickCenterX;
+        const relY = nextY - brickCenterY;
+
+        const normX = Math.abs(relX) / (brickWidth / 2);
+        const normY = Math.abs(relY) / (brickHeight / 2);
+
+        if (normX > normY) {
+          dx = -dx; // hit on left/right face
+        } else if (normY > normX) {
+          dy = -dy; // hit on top/bottom face
+        } else {
+          // corner-ish hit — invert both to ensure bounce
+          dx = -dx;
+          dy = -dy;
+        }
+
+        // win condition
+        if (score === totalBricks) {
+          gameWon = true;
+          moving = false;
+          dx = 0;
+          dy = 0;
+          gameOver = true;
+          openScoreModal(score);
         }
       }
     }
@@ -229,6 +288,8 @@ function draw() {
       if (x > paddleX && x < paddleX + paddleWidth) dy = -dy;
       else {
         moving = false; // game over
+        gameOver = true;
+        dx = 0; dy = 0; //stop ball movement
         openScoreModal(score); // <-- submit on loss too
       }
     }
