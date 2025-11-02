@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Leaderboard - Project Breakout</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+
+    <!-- Same Header -->
+    <header class="top-header">
+        <div class="left-side">
+            <div class="proj-name"><a class="home-link" href="{{ url_for('home') }}">Project Breakout</a></div>
+            <div class="proj-meta">CMSC 495</div>
+        </div>
+
+        <div class="right-side">
+            <div class="dropdown">
+                <button class="dropbtn" id="menuBtn">Menu ▾</button>
+                <div class="dropdown-content">
+                    <a href="{{ url_for('instructions_page') }}">How to Play</a>
+                    <a href="{{ url_for('leaderboard_page') }}">Leaderboard (Top 10)</a>
+                    <a href="{{ url_for('home') }}">Return to Main Page</a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Leaderboard Content -->
+    <main class="single-column">
+        <section class="leaderboard-page-panel">
+            <h2>Leaderboard (Top 10)</h2>
+            <ul id="scoreList">
+                <li>Loading scores...</li>
+            </ul>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <p>© 2025 Breakout Team – Eli, Elena, Brando, Philip, Elizabeth, William</p>
+    </footer>
+
+    <script src="{{ url_for('static', filename='leaderboard.js') }}"></script>
+</body>
+</html>
