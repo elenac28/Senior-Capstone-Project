@@ -97,7 +97,7 @@ scoreForm.addEventListener("submit", async (e) => {
   }
 });
 
-cancelScoreBtn.addEventListener("click", closeScoreModal);
+cancelScoreBtn.addEventListener("click", closeScoreModal); // close on Cancel and restart game -tested by Elena
 
 // ----- Layout & game -----
 function computeBrickLayout() {
