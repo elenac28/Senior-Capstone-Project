@@ -97,7 +97,7 @@ scoreForm.addEventListener("submit", async (e) => {
   }
 });
 
-cancelScoreBtn.addEventListener("click", closeScoreModal);
+cancelScoreBtn.addEventListener("click", closeScoreModal); // close on Cancel and restart game -tested by Elena
 
 // ----- Layout & game -----
 function computeBrickLayout() {
@@ -133,7 +133,7 @@ function computeBrickLayout() {
 computeBrickLayout();
 window.addEventListener("resize", computeBrickLayout);
 
-// Input
+// Input handlers, start game on Space, move paddle with A/D or Arrow keys - tested by Elena
 document.addEventListener("keydown", (e) => {
   if (e.code === "Space") { e.preventDefault(); moving = true; }
   else if (e.key === "Right" || e.key === "ArrowRight" || e.key.toLowerCase() === "d" || e.code === "KeyD") rightPressed = true;
@@ -180,7 +180,7 @@ function drawBricks() {
   }
 }
 // mark gameOver when player wins
-function collisionDetection() {
+function collisionDetection() { //Brick collision - tested by Elena
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   for (let c = 0; c < brickColumnCount; c++) {
@@ -281,7 +281,7 @@ function draw() {
 
   if (moving && !gameWon) {
     collisionDetection();
-
+    // Wall collisions - tested by Elena
     if (x + dx > canvas.width - ballRadius || x + dx < ballRadius) dx = -dx;
     if (y + dy < ballRadius) dy = -dy;
     else if (y + dy > canvas.height - ballRadius) {
