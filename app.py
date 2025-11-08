@@ -1,3 +1,7 @@
+"""
+Flask application for Breakout browser-based game.
+This application implements gameplay and manages user scores and keeps a leaderboard using SQLite.
+"""
 from flask import Flask, render_template, jsonify, request
 import sqlite3, os, datetime
 
@@ -8,6 +12,9 @@ DB_PATH = os.path.join(app.instance_path, "leaderboard.db")
 os.makedirs(app.instance_path, exist_ok=True)
 
 def init_db():
+    """
+    Initialize the database and create the scores table if it does not exist.
+    """
     with sqlite3.connect(DB_PATH) as con:
         con.execute("""
             CREATE TABLE IF NOT EXISTS scores (
@@ -20,6 +27,12 @@ def init_db():
 init_db()
 
 def top_10():
+        """
+    this gets the top 10 scores from the database.
+
+    Returns:
+        list: A list of dictionaries containing player initials and scores.
+    """
     with sqlite3.connect(DB_PATH) as con:
         cur = con.execute(
             "SELECT initials, score FROM scores ORDER BY score DESC, id ASC LIMIT 10"
@@ -27,6 +40,13 @@ def top_10():
         return [{"player": r[0], "score": r[1]} for r in cur.fetchall()]
 
 def insert_score(initials, score):
+    """
+    This helps to insert a new score into the db.
+
+    Args:
+        initials (str): The player's initials.
+        score (int): The player's score.
+    """
     with sqlite3.connect(DB_PATH) as con:
         con.execute(
             "INSERT INTO scores (initials, score, created_at) VALUES (?, ?, ?)",
@@ -36,23 +56,42 @@ def insert_score(initials, score):
 # --- Pages ---
 @app.route("/")
 def home():
+    """
+    route to render the home page.
+    """
     return render_template("index.html")
 
 @app.route("/leaderboard")
 def leaderboard_page():
+    """
+    Renders the leaderboard page.
+    """
     return render_template("leaderboard.html")
 
 @app.route("/instructions")
 def instructions_page():
+    """
+    Render the instructions page.
+    """
     return render_template("instructions.html")
 
 # --- APIs ---
 @app.get("/api/scores")
 def get_scores():
+    """
+    Get the top 10 scores as JSON.
+    Returns:
+        json: A JSON response containing the top 10 scores.
+    """
     return jsonify(top_10())
 
 @app.post("/api/scores")
 def post_score():
+    """
+    This route helps to  insert a new score from the request payload.
+    Returns:
+        json: A JSON response indicating success or failure.
+    """
     data = request.get_json(force=True) or {}
     initials = (data.get("initials") or "").strip().upper()[:3]
     score = data.get("score")
