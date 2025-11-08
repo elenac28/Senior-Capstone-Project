@@ -1,4 +1,3 @@
-
 (function () {
   const GIF_URL = "/static/start.gif"; // put your GIF here
 
@@ -6,14 +5,19 @@
   const overlay = document.createElement("div");
   overlay.id = "start-menu-overlay";
   overlay.innerHTML = `
-    <div class="menu-card">
-      <img class="menu-gif" src="${GIF_URL}" alt="Breakout preview" />
-      <h1 class="menu-title">Break Out</h1>
-      <p class="menu-line">A/D or Arrow Keys to move</p>
-      <p class="menu-line">Press <b>SPACE</b> to start</p>
+  <div class="menu-card">
+    <img class="menu-gif" src="${GIF_URL}" alt="Breakout preview" />
+    <h1 class="menu-title">Break Out</h1>
+    <p class="menu-line">A/D or Arrow Keys to move</p>
+    <p class="menu-line">Press <b>SPACE</b> to start</p>
+    
+    <div class="menu-buttons">
       <button id="startBtn" class="menu-start">Start</button>
+      <button id="howToBtn" class="menu-secondary">How to Play</button>
+      <button id="leaderBtn" class="menu-secondary">Leaderboard</button>
     </div>
-  `;
+  </div>
+`;
   document.addEventListener("DOMContentLoaded", () => {
     document.body.appendChild(overlay);
   });
@@ -46,10 +50,11 @@
   }
 
   // Button click
-  document.addEventListener("click", (e) => {
-    if (e.target && e.target.id === "startBtn") startGameFromMenu();
-  });
-
+document.addEventListener("click", (e) => {
+  if (e.target && e.target.id === "startBtn") startGameFromMenu();
+  if (e.target && e.target.id === "howToBtn") window.location.href = "/instructions";
+  if (e.target && e.target.id === "leaderBtn") window.location.href = "/leaderboard";
+});
   // Allow starting via Space while menu is visible
   window.addEventListener("keydown", (e) => {
     if (menuOpen && e.code === "Space") {
@@ -58,3 +63,4 @@
     }
   }, true);
 })();
+
