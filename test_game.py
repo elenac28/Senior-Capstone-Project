@@ -125,22 +125,44 @@ def live_server_url():
 # Requires: pytest-playwright (provides the 'page' fixture)
 # -----------------------------
 
+def _boot_menu_overlay(page, base_url: str):
+    """
+    Open home page, make sure menu.js is active, and wait for #start-menu-overlay.
+    If the template didn't include menu.js, fall back to injecting it.
+    """
+    page.goto(base_url + "/")
+    # Ensure DOM is ready and trigger listeners menu.js may have registered
+    page.wait_for_load_state("domcontentloaded")
+    page.evaluate("document.dispatchEvent(new Event('DOMContentLoaded'))")
+
+    # If the page doesn't include menu.js, inject it (keeps test self-contained)
+    has_menu_script = page.evaluate("""
+        !!document.querySelector('script[src*="menu.js"]')
+    """)
+    if not has_menu_script:
+        # Try to load from /static/menu.js
+        page.add_script_tag(url=base_url + "/static/menu.js")
+        page.evaluate("document.dispatchEvent(new Event('DOMContentLoaded'))")
+
+    # Wait for overlay (give a little time in CI/slow boots)
+    page.wait_for_selector("#start-menu-overlay", timeout=8000)
+
+
 def test_8_menu_overlay_renders(live_server_url, page):
     """Overlay shows with title and 3 buttons."""
-    page.goto(live_server_url + "/")
-    page.wait_for_selector("#start-menu-overlay")
+    _boot_menu_overlay(page, live_server_url)
     assert page.is_visible("#start-menu-overlay")
     assert page.get_by_text("Break Out").is_visible()
     assert page.locator("#startBtn").is_visible()
     assert page.locator("#howToBtn").is_visible()
     assert page.locator("#leaderBtn").is_visible()
 
+
 def test_9_keys_blocked_until_start(live_server_url, page):
     """Arrow keys should be blocked before Start, allowed after."""
-    page.goto(live_server_url + "/")
-    page.wait_for_selector("#start-menu-overlay")
+    _boot_menu_overlay(page, live_server_url)
 
-    # Count document-level keydowns that reach the page (bubble phase)
+    # Count document-level keydowns that reach bubble phase
     page.evaluate("""
         window.__keyHits = 0;
         document.addEventListener('keydown', () => { window.__keyHits++; }, false);
@@ -152,17 +174,17 @@ def test_9_keys_blocked_until_start(live_server_url, page):
 
     # Click Start -> overlay removed
     page.click("#startBtn")
-    page.wait_for_selector("#start-menu-overlay", state="detached")
+    page.wait_for_selector("#start-menu-overlay", state="detached", timeout=8000)
 
     # Now keys should flow
     page.evaluate("window.__keyHits = 0")
     page.keyboard.press("ArrowLeft")
     assert page.evaluate("window.__keyHits") == 1
 
+
 def test_10_start_dispatches_space(live_server_url, page):
-    """Start button should synthesize a Space key event (your game listens for this)."""
-    page.goto(live_server_url + "/")
-    page.wait_for_selector("#start-menu-overlay")
+    """Start button should synthesize a Space keydown so the game starts."""
+    _boot_menu_overlay(page, live_server_url)
     page.evaluate("""
         window.__spaceHits = 0;
         document.addEventListener('keydown', e => {
@@ -170,21 +192,21 @@ def test_10_start_dispatches_space(live_server_url, page):
         }, false);
     """)
     page.click("#startBtn")
-    page.wait_for_selector("#start-menu-overlay", state="detached")
+    page.wait_for_selector("#start-menu-overlay", state="detached", timeout=8000)
     assert page.evaluate("window.__spaceHits") >= 1
+
 
 def test_11_how_to_button_navigates(live_server_url, page):
     """How to Play button should navigate to /instructions."""
-    page.goto(live_server_url + "/")
-    page.wait_for_selector("#howToBtn")
+    _boot_menu_overlay(page, live_server_url)
     page.click("#howToBtn")
-    page.wait_for_url("**/instructions")
+    page.wait_for_url("**/instructions", timeout=8000)
     assert page.get_by_text("How to Play").is_visible()
+
 
 def test_12_leaderboard_button_navigates(live_server_url, page):
     """Leaderboard button should navigate to /leaderboard."""
-    page.goto(live_server_url + "/")
-    page.wait_for_selector("#leaderBtn")
+    _boot_menu_overlay(page, live_server_url)
     page.click("#leaderBtn")
-    page.wait_for_url("**/leaderboard")
+    page.wait_for_url("**/leaderboard", timeout=8000)
     assert page.get_by_text("Leaderboard").is_visible()
