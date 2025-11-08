@@ -263,7 +263,10 @@ function drawWinMessage() {
 function drawScore() {
   ctx.font = "16px Arial";
   ctx.fillStyle = "#030101";
-  ctx.fillText("Score: " + score, 8, 20);
+  ctx.textAlign = "right";      // align text to the right edge
+  ctx.textBaseline = "top";     // anchor to top edge
+  ctx.fillText("Score: " + score, canvas.width - 8, 8);
+  ctx.textAlign = "left";       // reset so other text (like messages) stays centered correctly
 }
 
 function draw() {

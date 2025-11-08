@@ -33,8 +33,8 @@ def top_10():
     Returns:
         list: A list of dictionaries containing player initials and scores.
     """
-    with sqlite3.connect(DB_PATH) as con:
-        cur = con.execute(
+        with sqlite3.connect(DB_PATH) as con:
+         cur = con.execute(
             "SELECT initials, score FROM scores ORDER BY score DESC, id ASC LIMIT 10"
         )
         return [{"player": r[0], "score": r[1]} for r in cur.fetchall()]
