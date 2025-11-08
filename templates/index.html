@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Project Breakout</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='menu.css') }}">
 </head>
 <body>
 
@@ -36,7 +37,7 @@
             </canvas>
 
             <div class="controls-hint">
-                <p><strong>Controls:</strong> Left / Right arrow keys to move paddle</p>
+                <p><strong>Controls:</strong> Left / Right arrow or A/D keys to move paddle</p>
              </div>
         </section>
     </main>
@@ -66,8 +67,6 @@
 
 
 <script src="{{ url_for('static', filename='game.js') }}"></script>
-  
+<script src="{{ url_for('static', filename='menu.js') }}" defer></script>
 </body>
 </html>
-
-
