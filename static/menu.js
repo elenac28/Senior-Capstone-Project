@@ -1,4 +1,3 @@
-
 (function () {
   const GIF_URL = "/static/start.gif"; // put your GIF here
 
@@ -64,3 +63,4 @@ document.addEventListener("click", (e) => {
     }
   }, true);
 })();
+
