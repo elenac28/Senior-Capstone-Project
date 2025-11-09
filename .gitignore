@@ -1,0 +1,50 @@
+# --- Python ---
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.pdb
+*.egg-info/
+*.egg
+*.spec
+
+# --- Virtual environment ---
+venv/
+.env/
+.venv/
+env/
+ENV/
+
+# --- Flask / Database ---
+instance/
+*.db
+*.sqlite3
+
+# --- Logs ---
+*.log
+
+# --- Frontend build files ---
+node_modules/
+dist/
+build/
+
+# --- Test & coverage ---
+.coverage
+*.pytest_cache/
+.pytest_cache/
+htmlcov/
+
+# --- IDE / Editor files ---
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# --- macOS / Windows system files ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Temp files ---
+*.tmp
+*.bak
