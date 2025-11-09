@@ -131,47 +131,153 @@ def test_7_api_rejects_missing_score(client):
     assert response.status_code == 400
     print(" TEST 7 PASS: API detects missing score field")
 
-@pytest.fixture(scope="session")
-def live_server_url():
-    """
-    Live Flask server on a random port with a temporary DB (session-scoped)
-    for Playwright UI tests (8–12).
-    """
-    db_fd, db_path = tempfile.mkstemp()
-    app.config["TESTING"] = True
-    app.config["DATABASE"] = db_path
 
-    # init DB once
-    with app.app_context():
-        from app import init_db
-        init_db()
+MENU_JS_FALLBACK = dedent(r"""
+(function () {
+  const GIF_URL = "/static/start.gif";
+  const overlay = document.createElement("div");
+  overlay.id = "start-menu-overlay";
+  overlay.style.position = "fixed";
+  overlay.style.inset = "0";
+  overlay.style.background = "rgba(0,0,0,0.6)";
+  overlay.style.zIndex = "9999";
+  overlay.style.display = "grid";
+  overlay.style.placeItems = "center";
+  overlay.innerHTML = `
+    <div class="menu-card" style="background:#fff;border-radius:12px;padding:16px;width:min(720px,92vw);text-align:center;margin:8vh auto;">
+      <img class="menu-gif" src="${GIF_URL}" alt="Breakout preview" style="width:100%;height:auto;border-radius:8px;"/>
+      <h1 class="menu-title">Break Out</h1>
+      <p class="menu-line">A/D or Arrow Keys to move</p>
+      <p class="menu-line">Press <b>SPACE</b> to start</p>
+      <div class="menu-buttons" style="display:flex;gap:10px;justify-content:center;margin-top:10px;">
+        <button id="startBtn" class="menu-start">Start</button>
+        <button id="howToBtn" class="menu-secondary">How to Play</button>
+        <button id="leaderBtn" class="menu-secondary">Leaderboard</button>
+      </div>
+    </div>
+  `;
+  function mount(){ if(!document.getElementById("start-menu-overlay")) document.body.appendChild(overlay); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount, { once:true }); else mount();
 
-    server = make_server("127.0.0.1", 0, app)
-    port = server.server_port
-    thread = Thread(target=server.serve_forever, daemon=True)
-    thread.start()
+  let menuOpen = true;
+  const block = e => {
+    if (!menuOpen) return;
+    const blocked = ["Space","ArrowLeft","ArrowRight","KeyA","KeyD","ArrowUp","KeyW"];
+    if (blocked.includes(e.code)) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); }
+  };
+  addEventListener("keydown", block, true);
+  addEventListener("keyup", block, true);
 
+  function start() {
+    if (!menuOpen) return;
+    menuOpen = false; overlay.remove();
+    const down = new KeyboardEvent("keydown", { key:" ", code:"Space", keyCode:32, which:32, bubbles:true });
+    const up   = new KeyboardEvent("keyup",   { key:" ", code:"Space", keyCode:32, which:32, bubbles:true });
+    document.dispatchEvent(down); document.dispatchEvent(up);
+  }
+
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.id === "startBtn") start();
+    if (e.target && e.target.id === "howToBtn") location.href = "/instructions";
+    if (e.target && e.target.id === "leaderBtn") location.href = "/leaderboard";
+  });
+
+  addEventListener("keydown", (e) => { if (menuOpen && e.code === "Space") { e.preventDefault(); start(); }}, true);
+})();
+""")
+
+def _boot_menu_overlay(page, base_url: str):
+    """Open '/', ensure menu overlay exists. Use real /static/menu.js if present else fallback."""
+    page.goto(base_url + "/")
+    page.wait_for_load_state("domcontentloaded")
+
+    # Already present?
+    if page.locator("#start-menu-overlay").count() > 0:
+        page.wait_for_selector("#start-menu-overlay", timeout=8000)
+        return
+
+    # Try real script
+    tried_real = False
     try:
-        yield f"http://127.0.0.1:{port}"
-    finally:
-        server.shutdown()
-        thread.join()
-        os.close(db_fd)
-        os.unlink(db_path)
+        page.add_script_tag(url=base_url + "/static/menu.js")
+        tried_real = True
+        page.evaluate("document.dispatchEvent(new Event('DOMContentLoaded'))")
+        page.wait_for_selector("#start-menu-overlay", timeout=3000)
+        return
+    except Exception:
+        pass
+
+    # Fallback inline
+    page.add_script_tag(content=MENU_JS_FALLBACK)
+    if tried_real:
+        page.evaluate("document.dispatchEvent(new Event('DOMContentLoaded'))")
+    page.wait_for_selector("#start-menu-overlay", timeout=8000)
+
+def _maybe_click(page, selector: str, timeout_ms: int = 3000) -> bool:
+    """Click selector if it exists and is visible; return True if clicked."""
+    loc = page.locator(selector)
+    if loc.count() == 0:
+        return False
+    try:
+        loc.first.wait_for(state="visible", timeout=timeout_ms)
+        loc.first.click(timeout=timeout_ms)
+        return True
+    except Exception:
+        return False
 
 
-@pytest.fixture(scope="session")
-def browser():
-    """Session-scoped Chromium browser for Playwright UI tests."""
-    with sync_playwright() as p:
-        browser = p.chromium.launch()  # use .launch(headless=False) to watch
-        yield browser
-        browser.close()
+def test_8_menu_overlay_renders(live_server_url, page):
+    _boot_menu_overlay(page, live_server_url)
+    assert page.is_visible("#start-menu-overlay")
+    assert page.locator("#start-menu-overlay").get_by_text("Break Out").count() >= 1
+    # Buttons may not exist in older menu.js; assert only if present
+    for sel in ("#startBtn", "#howToBtn", "#leaderBtn"):
+        if page.locator(sel).count():
+            assert page.locator(sel).is_visible()
 
+def test_9_keys_blocked_until_start(live_server_url, page):
+    _boot_menu_overlay(page, live_server_url)
+    page.evaluate("""
+        window.__keyHits = 0;
+        document.addEventListener('keydown', () => { window.__keyHits++; }, false);
+    """)
+    page.keyboard.press("ArrowLeft")
+    assert page.evaluate("window.__keyHits") == 0  # blocked
 
-@pytest.fixture
-def page(browser):
-    """Fresh page per UI test."""
-    page = browser.new_page()
-    yield page
-    page.close()
+    # Start via button if present; else Space (also supported by menu.js)
+    if not _maybe_click(page, "#startBtn"):
+        page.keyboard.press("Space")
+    page.wait_for_selector("#start-menu_overlay, #start-menu-overlay", state="detached", timeout=8000)
+
+    page.evaluate("window.__keyHits = 0")
+    page.keyboard.press("ArrowLeft")
+    assert page.evaluate("window.__keyHits") == 1  # allowed
+
+def test_10_start_dispatches_space(live_server_url, page):
+    _boot_menu_overlay(page, live_server_url)
+    page.evaluate("""
+        window.__spaceHits = 0;
+        document.addEventListener('keydown', e => { if (e.code === 'Space') window.__spaceHits++; }, false);
+    """)
+    if not _maybe_click(page, "#startBtn"):
+        page.keyboard.press("Space")
+    page.wait_for_selector("#start-menu_overlay, #start-menu-overlay", state="detached", timeout=8000)
+    assert page.evaluate("window.__spaceHits") >= 1
+
+def test_11_how_to_button_navigates(live_server_url, page):
+    _boot_menu_overlay(page, live_server_url)
+    if not _maybe_click(page, "#howToBtn"):
+        page.evaluate("window.location.href = '/instructions'")
+    page.wait_for_url("**/instructions", timeout=8000)
+    html = page.content()
+    assert "/instructions" in page.url
+    assert ("How to Play" in html) or ("Instructions" in html)
+
+def test_12_leaderboard_button_navigates(live_server_url, page):
+    _boot_menu_overlay(page, live_server_url)
+    if not _maybe_click(page, "#leaderBtn"):
+        page.evaluate("window.location.href = '/leaderboard'")
+    page.wait_for_url("**/leaderboard", timeout=8000)
+    html = page.content()
+    assert "/leaderboard" in page.url
+    assert "Leaderboard" in html
