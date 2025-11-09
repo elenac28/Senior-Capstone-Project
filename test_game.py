@@ -77,7 +77,3 @@ def test_7_api_rejects_missing_score(client):
     response = client.post('/api/scores', json=test_data)
     assert response.status_code == 400
     print(" TEST 7 PASS: API detects missing score field")
-
-
-
-
