@@ -1,7 +1,14 @@
-import pytest
 import json
-import tempfile
 import os
+import sqlite3
+import tempfile
+from threading import Thread
+from textwrap import dedent
+
+import pytest
+from werkzeug.serving import make_server
+from playwright.sync_api import sync_playwright
+
 from app import app
 
 @pytest.fixture
@@ -19,6 +26,52 @@ def client():
     
     os.close(db_fd)
     os.unlink(db_path)
+
+@pytest.fixture(scope="session")
+def live_server_url():
+    """
+    Live Flask server on a random port with a temporary DB (session-scoped)
+    for Playwright UI tests (8–12).
+    """
+    db_fd, db_path = tempfile.mkstemp()
+    app.config["TESTING"] = True
+    app.config["DATABASE"] = db_path
+
+    # init DB once
+    with app.app_context():
+        from app import init_db
+        init_db()
+
+    server = make_server("127.0.0.1", 0, app)
+    port = server.server_port
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        yield f"http://127.0.0.1:{port}"
+    finally:
+        server.shutdown()
+        thread.join()
+        os.close(db_fd)
+        os.unlink(db_path)
+
+
+@pytest.fixture(scope="session")
+def browser():
+    """Session-scoped Chromium browser for Playwright UI tests."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()  # use .launch(headless=False) to watch
+        yield browser
+        browser.close()
+
+
+@pytest.fixture
+def page(browser):
+    """Fresh page per UI test."""
+    page = browser.new_page()
+    yield page
+    page.close()
+
 
 # /////////////////////
 #  pytest game tests
@@ -78,45 +131,47 @@ def test_7_api_rejects_missing_score(client):
     assert response.status_code == 400
     print(" TEST 7 PASS: API detects missing score field")
 
-# Playwright + live HTTP server
-# -----------------------------
-import threading
-import socket
-import time
-from werkzeug.serving import make_server
-
-def _free_port():
-    with socket.socket() as s:
-        s.bind(("", 0))
-        return s.getsockname()[1]
-
-@pytest.fixture
+@pytest.fixture(scope="session")
 def live_server_url():
     """
-    Spin up the Flask app on a random localhost port and return its base URL.
-    Uses a throwaway DB (separate from the 'client' fixture).
+    Live Flask server on a random port with a temporary DB (session-scoped)
+    for Playwright UI tests (8–12).
     """
-    # fresh temp DB for the browser tests
     db_fd, db_path = tempfile.mkstemp()
-    app.config.update(TESTING=True, DATABASE=db_path)
+    app.config["TESTING"] = True
+    app.config["DATABASE"] = db_path
 
+    # init DB once
     with app.app_context():
         from app import init_db
         init_db()
 
-    host = "127.0.0.1"
-    port = _free_port()
-    server = make_server(host, port, app)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    server = make_server("127.0.0.1", 0, app)
+    port = server.server_port
+    thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
 
     try:
-        # (optional) tiny pause to ensure the socket is listening
-        time.sleep(0.05)
-        yield f"http://{host}:{port}"
+        yield f"http://127.0.0.1:{port}"
     finally:
         server.shutdown()
-        thread.join(timeout=5)
+        thread.join()
         os.close(db_fd)
         os.unlink(db_path)
 
+
+@pytest.fixture(scope="session")
+def browser():
+    """Session-scoped Chromium browser for Playwright UI tests."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()  # use .launch(headless=False) to watch
+        yield browser
+        browser.close()
+
+
+@pytest.fixture
+def page(browser):
+    """Fresh page per UI test."""
+    page = browser.new_page()
+    yield page
+    page.close()
