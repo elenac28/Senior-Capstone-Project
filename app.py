@@ -41,17 +41,35 @@ def top_10():
 
 def insert_score(initials, score):
     """
-    This helps to insert a new score into the db.
-
+    Insert a new score or update an existing player's highest score.
     Args:
         initials (str): The player's initials.
         score (int): The player's score.
     """
     with sqlite3.connect(DB_PATH) as con:
-        con.execute(
-            "INSERT INTO scores (initials, score, created_at) VALUES (?, ?, ?)",
-            (initials, int(score), datetime.datetime.utcnow().isoformat())
-        )
+        con.row_factory = sqlite3.Row
+        cur = con.cursor()
+
+        # Check if player already exists
+        cur.execute("SELECT score FROM scores WHERE initials = ?", (initials,))
+        row = cur.fetchone()
+
+        if row:
+            # Update only if this score is higher
+            if score > row["score"]:
+                cur.execute(
+                    "UPDATE scores SET score = ?, created_at = ? WHERE initials = ?",
+                    (score, datetime.datetime.utcnow().isoformat(), initials)
+                )
+        else:
+            # Insert new player
+            cur.execute(
+                "INSERT INTO scores (initials, score, created_at) VALUES (?, ?, ?)",
+                (initials, int(score), datetime.datetime.utcnow().isoformat())
+            )
+
+        con.commit()
+
 
 # --- Pages ---
 @app.route("/")
