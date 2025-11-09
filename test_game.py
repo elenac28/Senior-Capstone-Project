@@ -11,6 +11,8 @@ from playwright.sync_api import sync_playwright
 
 from app import app
 
+
+
 @pytest.fixture
 def client():
     """Create test client with temporary database"""
@@ -281,3 +283,156 @@ def test_12_leaderboard_button_navigates(live_server_url, page):
     html = page.content()
     assert "/leaderboard" in page.url
     assert "Leaderboard" in html
+
+
+#start_game, test 13-15 done by Elena
+def _start_game(page, base_url: str):
+    _boot_menu_overlay(page, base_url)
+    if not _maybe_click(page, "#startBtn"):
+        page.keyboard.press("Space")
+    page.wait_for_selector("#start-menu_overlay, #start-menu-overlay", state="detached", timeout=8000)
+
+def test_13_wall_bounce(live_server_url, page):
+    _start_game(page, live_server_url)
+
+    before = page.evaluate("""
+        (() => {
+          moving = true; gameOver = false;
+
+          // Right-wall hit, no vertical movement to avoid floor/paddle paths
+          dy = 0;
+          dx = 3;
+          const margin = 0.25;
+          x = canvas.width - ballRadius - margin;  // almost at wall
+          y = canvas.height / 3;
+
+          return { prevDx: dx };
+        })()
+    """)
+    # Let a couple of frames process
+    page.wait_for_timeout(150)
+
+    after = page.evaluate("({ dx })")
+    assert after["dx"] == -before["prevDx"], "dx should invert on right wall collision"
+
+def test_14_paddle_bounce(live_server_url, page):
+    _start_game(page, live_server_url)
+
+    before = page.evaluate("""
+        (() => {
+          moving = true; gameOver = false;
+
+          // Center paddle; drop ball just above it, moving down
+          paddleX = (canvas.width - paddleWidth) / 2;
+          x = paddleX + paddleWidth / 2;
+
+          dy = 3;  // falling
+          dx = 0;
+          y = canvas.height - paddleHeight - ballRadius - 1;
+
+          return { prevDy: dy };
+        })()
+    """)
+    page.wait_for_timeout(150)
+
+    after = page.evaluate("({ dy, gameOver, moving })")
+    assert after["dy"] == -before["prevDy"], "dy should invert on paddle collision"
+    assert after["moving"] is True and after["gameOver"] is False
+
+def test_15_brick_collision(live_server_url, page):
+    """
+    Force a TOP hit on a live brick and verify:
+      - brick status becomes 0
+      - score increments by 1
+      - dy inverts on vertical collision
+    """
+    _start_game(page, live_server_url)
+
+    setup = page.evaluate("""
+        (() => {
+          moving = true; gameOver = false; gameWon = false;
+
+          // Try to ensure layout/coords exist
+          try { if (typeof computeBrickLayout === 'function') computeBrickLayout(); } catch (e) {}
+          try { if (typeof drawBricks === 'function') drawBricks(); } catch (e) {}
+          try { if (typeof draw === 'function') draw(); } catch (e) {}
+
+          if (!Array.isArray(bricks) || bricks.length === 0) {
+            return { ok: false, reason: "bricks grid not initialized" };
+          }
+
+          // Reset score & (re)alive all bricks
+          score = 0;
+          for (let c = 0; c < bricks.length; c++) {
+            for (let r = 0; r < bricks[c].length; r++) {
+              const b = bricks[c][r];
+              if (b) b.status = 1;
+            }
+          }
+
+          // Ensure coords on bricks; if any missing, draw once more
+          let needsPos = false;
+          outer: for (let c = 0; c < bricks.length; c++) {
+            for (let r = 0; r < bricks[c].length; r++) {
+              const b = bricks[c][r];
+              if (b && b.status === 1 && (typeof b.x !== 'number' || typeof b.y !== 'number')) {
+                needsPos = true; break outer;
+              }
+            }
+          }
+          if (needsPos) {
+            try { if (typeof computeBrickLayout === 'function') computeBrickLayout(); } catch (e) {}
+            try { if (typeof drawBricks === 'function') drawBricks(); } catch (e) {}
+            try { if (typeof draw === 'function') draw(); } catch (e) {}
+          }
+
+          // Pick first live brick with coords
+          let hitC = -1, hitR = -1, target = null;
+          for (let c = 0; c < bricks.length && hitC === -1; c++) {
+            for (let r = 0; r < bricks[c].length; r++) {
+              const b = bricks[c][r];
+              if (b && b.status === 1 && typeof b.x === 'number' && typeof b.y === 'number') {
+                hitC = c; hitR = r; target = b; break;
+              }
+            }
+          }
+          if (hitC === -1) return { ok: false, reason: "no live brick with coords" };
+
+          // TOP hit: center over the brick, just above it
+          dx = 0;
+          dy = 2;
+          x  = target.x + (brickWidth / 2);
+          y  = target.y - ballRadius - 1;
+
+          // Keep paddle out of the way
+          paddleX = (canvas.width - paddleWidth) / 2;
+
+          return { ok: true, c: hitC, r: hitR, prevDy: dy, prevScore: score };
+        })()
+    """)
+    assert setup.get("ok"), f"Test setup failed: {setup.get('reason')}"
+
+    # Deterministically process the collision & scoring by stepping the game's logic.
+    #  call collisionDetection() and advance x,y a few times.
+    after = page.evaluate(
+        """(args) => {
+            const { c, r } = args;
+
+            for (let i = 0; i < 20; i++) {
+              if (typeof collisionDetection === 'function') collisionDetection();
+              // Advance one frame similar to draw()
+              x += dx;
+              y += dy;
+            }
+
+            const b = bricks[c]?.[r];
+            return { status: b ? b.status : null, score, dy };
+        }""",
+        {"c": setup["c"], "r": setup["r"]}
+    )
+
+    assert after["status"] == 0, "Brick should be cleared (status 0) after collision"
+    assert after["score"] == setup["prevScore"] + 1, "Score should increment by 1 on brick hit"
+    assert after["dy"] == -setup["prevDy"], "dy should invert on a top hit"
+
+
