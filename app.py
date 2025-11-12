@@ -81,8 +81,16 @@ def insert_score(initials: str, score):
     db = get_db()
     db.execute(
         "INSERT INTO scores (initials, score, created_at) VALUES (?, ?, ?)",
-        (initials, float(score), datetime.datetime.utcnow().isoformat())
+        (initials.strip().upper(), float(score), datetime.datetime.utcnow().isoformat())
     )
+    db.execute("""
+        DELETE FROM scores
+        WHERE id NOT IN (
+          SELECT id FROM scores
+          ORDER BY score DESC, id ASC
+          LIMIT 10
+        )
+    """)
     db.commit()
 
 # ---------------- Pages ----------------
