@@ -30,15 +30,17 @@ def close_db(exc):
 
 def init_db(db_path: str | None = None):
     """
-    Initialize the database file (no Flask app context required).
-    Creates the scores table if it doesn't exist.
+    Initialize a fresh database (no Flask app context required).
+    Removes any prior data to ensure tests start from an empty leaderboard.
     """
     path = db_path or app.config["DATABASE"]
     os.makedirs(os.path.dirname(path), exist_ok=True)
     con = sqlite3.connect(path)
     try:
+        # wipe any previous data to avoid test cross-contamination
+        con.execute("DROP TABLE IF EXISTS scores")
         con.execute("""
-            CREATE TABLE IF NOT EXISTS scores (
+            CREATE TABLE scores (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 initials TEXT NOT NULL,
                 score REAL NOT NULL,
@@ -48,6 +50,7 @@ def init_db(db_path: str | None = None):
         con.commit()
     finally:
         con.close()
+
 
 
 def top_10():
