@@ -26,18 +26,29 @@ def close_db(exc):
     if db is not None:
         db.close()
 
-def init_db():
-    """Create the scores table if it does not exist."""
-    db = get_db()
-    db.execute("""
-        CREATE TABLE IF NOT EXISTS scores (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            initials TEXT NOT NULL,
-            score REAL NOT NULL,
-            created_at TEXT NOT NULL
-        )
-    """)
-    db.commit()
+# replace your current init_db() with this:
+
+def init_db(db_path: str | None = None):
+    """
+    Initialize the database file (no Flask app context required).
+    Creates the scores table if it doesn't exist.
+    """
+    path = db_path or app.config["DATABASE"]
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    con = sqlite3.connect(path)
+    try:
+        con.execute("""
+            CREATE TABLE IF NOT EXISTS scores (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                initials TEXT NOT NULL,
+                score REAL NOT NULL,
+                created_at TEXT NOT NULL
+            )
+        """)
+        con.commit()
+    finally:
+        con.close()
+
 
 def top_10():
     """
