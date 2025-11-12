@@ -64,34 +64,25 @@ def top_10():
 
 def insert_score(initials: str, score):
     """
-    Validate and insert a new score row (no upsert). Raise ValueError on bad input.
+    Validate and insert a new score row (no upsert, no pruning).
     """
     if not isinstance(initials, str):
         raise ValueError("initials must be a string")
     initials = initials.strip().upper()
 
-    # 1–3 letters, A–Z only; do NOT truncate
     if not (1 <= len(initials) <= 3) or not re.fullmatch(r"[A-Z]+", initials):
         raise ValueError("initials must be 1–3 letters A–Z")
 
-    # numeric score (int/float)
     if not isinstance(score, (int, float)):
         raise ValueError("score must be numeric")
 
     db = get_db()
     db.execute(
         "INSERT INTO scores (initials, score, created_at) VALUES (?, ?, ?)",
-        (initials.strip().upper(), float(score), datetime.datetime.utcnow().isoformat())
+        (initials, float(score), datetime.datetime.utcnow().isoformat())
     )
-    db.execute("""
-        DELETE FROM scores
-        WHERE id NOT IN (
-            SELECT id FROM scores
-            ORDER BY score DESC, id ASC
-            LIMIT 10
-        )
-    """)
     db.commit()
+
 
 # ---------------- Pages ----------------
 
