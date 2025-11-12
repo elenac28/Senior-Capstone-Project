@@ -1,12 +1,11 @@
 name: CI
-
 on:
   push:
-    branches:
-      - ci-setup
+    branches: [ci-setup]      # so it runs when you push to ci-setup
   pull_request:
-    branches:
-      - Elena-edit1
+    branches: [Elena-edit1]   # so PRs INTO Elena-edit1 will run (after it has the file)
+  workflow_dispatch: {}        # optional: lets you run it manually from the Actions tab
+
 
 
 
