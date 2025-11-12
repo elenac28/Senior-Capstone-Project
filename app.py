@@ -51,14 +51,14 @@ def init_db(db_path: str | None = None):
 
 
 def top_10():
-    """
-    Return the top 10 submitted rows overall (not grouped by player),
-    ordered by score DESC then id ASC (stable for equal scores).
-    """
     db = get_db()
     rows = db.execute(
-        "SELECT initials AS player, score FROM scores "
-        "ORDER BY score DESC, id ASC LIMIT 10"
+        """
+        SELECT initials AS player, score
+        FROM scores
+        ORDER BY score DESC, id ASC
+        LIMIT 10 OFFSET 0
+        """
     ).fetchall()
     return [dict(r) for r in rows]
 
@@ -105,8 +105,10 @@ def instructions_page():
 
 @app.get("/api/scores")
 def get_scores():
-    """Get the top 10 scores as JSON."""
-    return jsonify(top_10())
+    data = top_10()
+    print("DEBUG_TOP10:", data, flush=True)   # temporary — helps us see the actual list in CI logs
+    return jsonify(data)
+
 
 @app.post("/api/scores")
 def post_score():
