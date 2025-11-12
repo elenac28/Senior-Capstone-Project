@@ -4,16 +4,15 @@ on:
     branches: [Elena-edit1]
   pull_request:
     branches: [Elena-edit1]
+  workflow_dispatch: {}
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
           cache: 'pip'
@@ -21,14 +20,10 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          if [ -f requirements.txt ]; then
-            pip install -r requirements.txt
-          else
-            pip install pytest
-          fi
-      # If you really need Playwright, keep these two lines AND add pytest-playwright to requirements.txt
-      # - name: Install Playwright
-      #   run: python -m playwright install --with-deps
+          pip install -r requirements.txt
+
+      - name: Install Playwright browsers
+        run: python -m playwright install --with-deps
 
       - name: Run tests
         run: pytest -q
