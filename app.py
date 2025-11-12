@@ -56,11 +56,12 @@ def top_10():
         """
         SELECT initials AS player, score
         FROM scores
-        ORDER BY score DESC, id ASC
+        ORDER BY score DESC, id DESC   -- prefer newer rows on ties
         LIMIT 10 OFFSET 0
         """
     ).fetchall()
     return [dict(r) for r in rows]
+
 
 def insert_score(initials: str, score):
     """
