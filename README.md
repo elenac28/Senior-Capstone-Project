@@ -2,6 +2,8 @@
 
 A simple browser-based breakout game built with Flask backend and JavaScript Canvas Frontend
 
+[![CI](https://github.com/gaylore97/CMSC-495-Browser-Game/actions/workflows/ci.yml/badge.svg)](https://github.com/gaylore97/CMSC-495-Browser-Game/actions/workflows/ci.yml)
+
 ## Goals (week 2) ##
 - Minimum gameplay loop (paddle, ball, walls)
 - Single test, verify proper behavior
@@ -46,4 +48,5 @@ QA & build shepherd:
 ## Python dependencies ##
 Flask 3.0.0
 pytest 8.0.0
+
 
