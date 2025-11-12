@@ -84,13 +84,14 @@ def insert_score(initials: str, score):
         (initials.strip().upper(), float(score), datetime.datetime.utcnow().isoformat())
     )
     db.execute("""
-        DELETE FROM scores
-        WHERE id NOT IN (
-          SELECT id FROM scores
-          ORDER BY score DESC, id ASC
-          LIMIT 10
-        )
-    """)
+    DELETE FROM scores
+    WHERE id IN (
+      SELECT id FROM scores
+      ORDER BY score DESC, id ASC
+      LIMIT -1 OFFSET 10
+    )
+""")
+
     db.commit()
 
 # ---------------- Pages ----------------
