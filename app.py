@@ -2,121 +2,120 @@
 Flask application for Breakout browser-based game.
 This application implements gameplay and manages user scores and keeps a leaderboard using SQLite.
 """
-from flask import Flask, render_template, jsonify, request
-import sqlite3, os, datetime
+from flask import Flask, render_template, jsonify, request, g
+import sqlite3, os, datetime, re
 
 app = Flask(__name__)
 
-# --- DB helpers ---
-DB_PATH = os.path.join(app.instance_path, "leaderboard.db")
+# Default DB location (can be overridden by app.config['DATABASE'])
 os.makedirs(app.instance_path, exist_ok=True)
+app.config.setdefault("DATABASE", os.path.join(app.instance_path, "leaderboard.db"))
+
+# ---------------- DB helpers ----------------
+
+def get_db():
+    """Get a request-scoped sqlite connection using the configured DB path."""
+    if "db" not in g:
+        g.db = sqlite3.connect(app.config["DATABASE"])
+        g.db.row_factory = sqlite3.Row
+    return g.db
+
+@app.teardown_appcontext
+def close_db(exc):
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
 
 def init_db():
-    """
-    Initialize the database and create the scores table if it does not exist.
-    """
-    with sqlite3.connect(DB_PATH) as con:
-        con.execute("""
-            CREATE TABLE IF NOT EXISTS scores (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                initials TEXT NOT NULL,
-                score INTEGER NOT NULL,
-                created_at TEXT NOT NULL
-            )
-        """)
-init_db()
+    """Create the scores table if it does not exist."""
+    db = get_db()
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS scores (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            initials TEXT NOT NULL,
+            score REAL NOT NULL,
+            created_at TEXT NOT NULL
+        )
+    """)
+    db.commit()
 
 def top_10():
-        """
-    this gets the top 10 scores from the database.
-
-    Returns:
-        list: A list of dictionaries containing player initials and scores.
     """
-        with sqlite3.connect(DB_PATH) as con:
-         cur = con.execute(
-            "SELECT initials, score FROM scores ORDER BY score DESC, id ASC LIMIT 10"
-        )
-        return [{"player": r[0], "score": r[1]} for r in cur.fetchall()]
-
-def insert_score(initials, score):
+    Return the top 10 submitted rows overall (not grouped by player),
+    ordered by score DESC then id ASC (stable for equal scores).
     """
-    Insert a new score or update an existing player's highest score.
-    Args:
-        initials (str): The player's initials.
-        score (int): The player's score.
+    db = get_db()
+    rows = db.execute(
+        "SELECT initials AS player, score FROM scores "
+        "ORDER BY score DESC, id ASC LIMIT 10"
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+def insert_score(initials: str, score):
     """
-    with sqlite3.connect(DB_PATH) as con:
-        con.row_factory = sqlite3.Row
-        cur = con.cursor()
+    Validate and insert a new score row (no upsert). Raise ValueError on bad input.
+    """
+    if not isinstance(initials, str):
+        raise ValueError("initials must be a string")
+    initials = initials.strip().upper()
 
-        # Check if player already exists
-        cur.execute("SELECT score FROM scores WHERE initials = ?", (initials,))
-        row = cur.fetchone()
+    # 1–3 letters, A–Z only; do NOT truncate
+    if not (1 <= len(initials) <= 3) or not re.fullmatch(r"[A-Z]+", initials):
+        raise ValueError("initials must be 1–3 letters A–Z")
 
-        if row:
-            # Update only if this score is higher
-            if score > row["score"]:
-                cur.execute(
-                    "UPDATE scores SET score = ?, created_at = ? WHERE initials = ?",
-                    (score, datetime.datetime.utcnow().isoformat(), initials)
-                )
-        else:
-            # Insert new player
-            cur.execute(
-                "INSERT INTO scores (initials, score, created_at) VALUES (?, ?, ?)",
-                (initials, int(score), datetime.datetime.utcnow().isoformat())
-            )
+    # numeric score (int/float)
+    if not isinstance(score, (int, float)):
+        raise ValueError("score must be numeric")
 
-        con.commit()
+    db = get_db()
+    db.execute(
+        "INSERT INTO scores (initials, score, created_at) VALUES (?, ?, ?)",
+        (initials, float(score), datetime.datetime.utcnow().isoformat())
+    )
+    db.commit()
 
+# ---------------- Pages ----------------
 
-# --- Pages ---
 @app.route("/")
 def home():
-    """
-    route to render the home page.
-    """
+    """Render the home page."""
     return render_template("index.html")
 
 @app.route("/leaderboard")
 def leaderboard_page():
-    """
-    Renders the leaderboard page.
-    """
+    """Render the leaderboard page."""
     return render_template("leaderboard.html")
 
 @app.route("/instructions")
 def instructions_page():
-    """
-    Render the instructions page.
-    """
+    """Render the instructions page."""
     return render_template("instructions.html")
 
-# --- APIs ---
+# ---------------- APIs ----------------
+
 @app.get("/api/scores")
 def get_scores():
-    """
-    Get the top 10 scores as JSON.
-    Returns:
-        json: A JSON response containing the top 10 scores.
-    """
+    """Get the top 10 scores as JSON."""
     return jsonify(top_10())
 
 @app.post("/api/scores")
 def post_score():
     """
-    This route helps to  insert a new score from the request payload.
-    Returns:
-        json: A JSON response indicating success or failure.
+    Insert a new score from the request payload; return 400 on invalid input.
+    Expected payload: {"initials": "ABC", "score": 123}
     """
-    data = request.get_json(force=True) or {}
-    initials = (data.get("initials") or "").strip().upper()[:3]
-    score = data.get("score")
-    if not initials or not isinstance(score, (int, float)):
-        return jsonify({"ok": False, "error": "Bad payload"}), 400
-    insert_score(initials, int(score))
-    return jsonify({"ok": True})
+    try:
+        data = request.get_json(force=True) or {}
+        initials = data.get("initials", "")
+        score = data.get("score", None)
+        insert_score(initials, score)
+        return jsonify({"ok": True})
+    except ValueError as e:
+        return jsonify({"ok": False, "error": str(e)}), 400
+
+# Initialize schema on import for non-test runs
+with app.app_context():
+    init_db()
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
