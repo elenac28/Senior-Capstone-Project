@@ -1,9 +1,10 @@
 name: CI
+
 on:
   push:
-    branches: [Elena-edit1]
+    branches: [main, Elena-edit1]
   pull_request:
-    branches: [Elena-edit1]
+    branches: [main, Elena-edit1]
   workflow_dispatch: {}
 
 
