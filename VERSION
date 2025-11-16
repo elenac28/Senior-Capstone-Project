@@ -1,0 +1,18 @@
+# 1.0.0
+
+
+# Version History
+
+# ----------------------------
+# 1.0.0  - Initial realease of Project Breakout.
+#           This release includes ball physics, paddle movement, brick,
+#           scoring, game over logic, and basic UI and flask structure
+#
+#
+# Update this file with each new release of the project using the Semantic versioning
+# as described in our versioning policy:
+# MAJOR.MINOR.PATCH
+# Example:
+#   1.1.0 for a new feature update
+#   1.1.1 for a small bug fix
+#   2.0.0 for a major or breaking change
