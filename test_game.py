@@ -74,10 +74,9 @@ def page(browser):
     yield page
     page.close()
 
-
-# /////////////////////
-#  pytest game tests
-# 
+# =============================================================================
+# PAGE LOAD TESTS (TID 001-003)
+# #######################
 
 def test_1_home_page_loads(client):
     """Test 1: Main game page loads with correct content"""
@@ -100,6 +99,9 @@ def test_3_instructions_page_loads(client):
     assert response.status_code == 200
     assert b'How to Play' in response.data
     print(" TEST 3 PASS: Instructions page loads correctly")
+# =============================================================================
+#  API TESTS (TID 004 - 007) 
+# #######################
 
 def test_4_api_get_scores_works(client):
     """Test 4: API can retrieve scores ,should be empty at first"""
@@ -226,9 +228,12 @@ def _maybe_click(page, selector: str, timeout_ms: int = 3000) -> bool:
         return True
     except Exception:
         return False
-
+# =============================================================================
+# UI/NAVIGATION TESTS (TID 008 - 012) 
+# #######################
 
 def test_8_menu_overlay_renders(live_server_url, page):
+    "TEST 8: Shows overlay of homepage"
     _boot_menu_overlay(page, live_server_url)
     assert page.is_visible("#start-menu-overlay")
     assert page.locator("#start-menu-overlay").get_by_text("Break Out").count() >= 1
@@ -238,6 +243,7 @@ def test_8_menu_overlay_renders(live_server_url, page):
             assert page.locator(sel).is_visible()
 
 def test_9_keys_blocked_until_start(live_server_url, page):
+    "TEST 9: Keyboard inputs blocked at start menu" 
     _boot_menu_overlay(page, live_server_url)
     page.evaluate("""
         window.__keyHits = 0;
@@ -256,6 +262,7 @@ def test_9_keys_blocked_until_start(live_server_url, page):
     assert page.evaluate("window.__keyHits") == 1  # allowed
 
 def test_10_start_dispatches_space(live_server_url, page):
+    "TEST 10: Activating the start control dispatches"
     _boot_menu_overlay(page, live_server_url)
     page.evaluate("""
         window.__spaceHits = 0;
@@ -267,6 +274,7 @@ def test_10_start_dispatches_space(live_server_url, page):
     assert page.evaluate("window.__spaceHits") >= 1
 
 def test_11_how_to_button_navigates(live_server_url, page):
+    "TEST 11: Navigates the browser to the instructions page"
     _boot_menu_overlay(page, live_server_url)
     if not _maybe_click(page, "#howToBtn"):
         page.evaluate("window.location.href = '/instructions'")
@@ -276,6 +284,7 @@ def test_11_how_to_button_navigates(live_server_url, page):
     assert ("How to Play" in html) or ("Instructions" in html)
 
 def test_12_leaderboard_button_navigates(live_server_url, page):
+    "TEST 12: Navigates the browser to the leaderboard page."
     _boot_menu_overlay(page, live_server_url)
     if not _maybe_click(page, "#leaderBtn"):
         page.evaluate("window.location.href = '/leaderboard'")
@@ -284,15 +293,18 @@ def test_12_leaderboard_button_navigates(live_server_url, page):
     assert "/leaderboard" in page.url
     assert "Leaderboard" in html
 
-
-#start_game, test 13-15 done by Elena
 def _start_game(page, base_url: str):
     _boot_menu_overlay(page, base_url)
     if not _maybe_click(page, "#startBtn"):
         page.keyboard.press("Space")
     page.wait_for_selector("#start-menu_overlay, #start-menu-overlay", state="detached", timeout=8000)
 
+# =============================================================================
+# GAME PHYSICS TESTS (TID 013 – 015) 
+# #######################
+
 def test_13_wall_bounce(live_server_url, page):
+    "TEST 13: Wall Bounce"
     _start_game(page, live_server_url)
 
     before = page.evaluate("""
@@ -316,6 +328,7 @@ def test_13_wall_bounce(live_server_url, page):
     assert after["dx"] == -before["prevDx"], "dx should invert on right wall collision"
 
 def test_14_paddle_bounce(live_server_url, page):
+    "Test 14: Paddle bounce"
     _start_game(page, live_server_url)
 
     before = page.evaluate("""
