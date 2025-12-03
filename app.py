@@ -1,3 +1,4 @@
+
 """
 Flask application for Breakout browser-based game.
 This application implements gameplay and manages user scores and keeps a leaderboard using SQLite.
